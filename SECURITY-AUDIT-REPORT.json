@@ -1,0 +1,47 @@
+{
+  "generatedAt": "2026-04-03T23:04:25.620Z",
+  "projectRoot": "C:\\Users\\memom\\Projects\\looksmaxx",
+  "findings": [],
+  "checks": {
+    "envFiles": [],
+    "dependencies": {
+      "total": 27,
+      "direct": [
+        "@react-native-async-storage/async-storage",
+        "@react-navigation/native",
+        "expo",
+        "expo-camera",
+        "expo-constants",
+        "expo-file-system",
+        "expo-font",
+        "expo-haptics",
+        "expo-image-picker",
+        "expo-linear-gradient",
+        "expo-linking",
+        "expo-notifications",
+        "expo-router",
+        "expo-splash-screen",
+        "expo-status-bar",
+        "expo-symbols",
+        "expo-web-browser",
+        "react",
+        "react-dom",
+        "react-native",
+        "react-native-reanimated",
+        "react-native-safe-area-context",
+        "react-native-screens",
+        "react-native-web",
+        "react-native-webview",
+        "react-native-worklets",
+        "zustand"
+      ]
+    },
+    "privacyPolicyMentionsRevenueCat": false,
+    "entitlementStoreSettersInFile": [],
+    "devOverrideUsage": [
+      "app\\onboarding.tsx",
+      "app\\paywall.tsx",
+      "app\\(tabs)\\settings.tsx"
+    ]
+  }
+}

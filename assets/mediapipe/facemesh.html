@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FaceMesh</title>
+  <style>
+    body { margin: 0; background: #000; }
+    canvas { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <script type="module">
+    import vision from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm';
+
+    const { FaceLandmarker, FilesetResolver } = vision;
+
+    let faceLandmarker = null;
+    let ready = false;
+
+    async function createFaceLandmarker(delegate) {
+      const filesetResolver = await FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+      );
+
+      return FaceLandmarker.createFromOptions(filesetResolver, {
+        baseOptions: {
+          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+          delegate,
+        },
+        outputFaceBlendshapes: false,
+        outputFacialTransformationMatrixes: false,
+        runningMode: 'IMAGE',
+        numFaces: 1,
+      });
+    }
+
+    async function init() {
+      try {
+        try {
+          faceLandmarker = await createFaceLandmarker('GPU');
+        } catch {
+          faceLandmarker = await createFaceLandmarker('CPU');
+        }
+
+        ready = true;
+        sendMessage({ type: 'ready' });
+      } catch (err) {
+        sendMessage({ type: 'error', error: 'Failed to initialize: ' + err.message });
+      }
+    }
+
+    function sendMessage(data) {
+      if (window.ReactNativeWebView) {
+        window.ReactNativeWebView.postMessage(JSON.stringify(data));
+      }
+    }
+
+    async function processImage(base64Data) {
+      if (!ready || !faceLandmarker) {
+        sendMessage({ type: 'error', error: 'FaceLandmarker not ready' });
+        return;
+      }
+
+      try {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+          img.src = base64Data;
+        });
+
+        const canvas = document.getElementById('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+
+        const result = faceLandmarker.detect(canvas);
+
+        if (!result.faceLandmarks || result.faceLandmarks.length === 0) {
+          sendMessage({ type: 'no_face' });
+          return;
+        }
+
+        // Convert normalized landmarks to pixel coordinates as [x, y, z] arrays
+        const landmarks = result.faceLandmarks[0].map(lm => [
+          lm.x * img.width,
+          lm.y * img.height,
+          lm.z * img.width, // z is relative to image width
+        ]);
+
+        sendMessage({
+          type: 'landmarks',
+          landmarks: landmarks,
+          imageWidth: img.width,
+          imageHeight: img.height,
+        });
+      } catch (err) {
+        sendMessage({ type: 'error', error: 'Processing failed: ' + err.message });
+      }
+    }
+
+    window.__primeFormProcessImage = processImage;
+
+    function handleIncomingMessage(rawData) {
+      try {
+        const data = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
+        if (data && data.type === 'process' && data.imageData) {
+          processImage(data.imageData);
+        }
+      } catch {
+        // ignore parse errors
+      }
+    }
+
+    // Listen for messages from React Native
+    window.addEventListener('message', (event) => {
+      handleIncomingMessage(event.data);
+    });
+
+    // Also handle React Native specific message event
+    document.addEventListener('message', (event) => {
+      handleIncomingMessage(event.data);
+    });
+
+    init();
+  </script>
+</body>
+</html>
